@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from pathlib import Path
+import os
 
 IGNORED_DIRECTORIES = {
     ".git",
@@ -25,7 +26,7 @@ def inspect_repository(root: Path) -> tuple[int, int, Counter[str]]:
     total_bytes = 0
     extensions: Counter[str] = Counter()
 
-    for current_dir, directories, filenames in __import__("os").walk(root):
+    for current_dir, directories, filenames in os.walk(root):
         directories[:] = sorted(
             name for name in directories if name not in IGNORED_DIRECTORIES
         )
