@@ -1,0 +1,78 @@
+"""Summarize the structure of a local code repository."""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from pathlib import Path
+
+IGNORED_DIRECTORIES = {
+    ".git",
+    ".idea",
+    ".pytest_cache",
+    ".venv",
+    "__pycache__",
+    "build",
+    "dist",
+    "node_modules",
+    "venv",
+}
+
+
+def inspect_repository(root: Path) -> tuple[int, int, Counter[str]]:
+    """Return file count, total bytes, and counts grouped by file extension."""
+    file_count = 0
+    total_bytes = 0
+    extensions: Counter[str] = Counter()
+
+    for current_dir, directories, filenames in __import__("os").walk(root):
+        directories[:] = sorted(
+            name for name in directories if name not in IGNORED_DIRECTORIES
+        )
+        for filename in filenames:
+            file_path = Path(current_dir) / filename
+            if file_path.is_symlink():
+                continue
+            try:
+                total_bytes += file_path.stat().st_size
+            except OSError:
+                continue
+
+            file_count += 1
+            extension = file_path.suffix.lower() or "[no extension]"
+            extensions[extension] += 1
+
+    return file_count, total_bytes, extensions
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Get a quick overview of a repository's files."
+    )
+    parser.add_argument(
+        "path",
+        nargs="?",
+        default=".",
+        help="repository directory to inspect (default: current directory)",
+    )
+    args = parser.parse_args()
+    root = Path(args.path).expanduser().resolve()
+
+    if not root.is_dir():
+        parser.error(f"{root} is not a directory")
+
+    file_count, total_bytes, extensions = inspect_repository(root)
+
+    print(f"Repository: {root}")
+    print(f"Files: {file_count}")
+    print(f"Total size: {total_bytes:,} bytes")
+    print("File types:")
+    if not extensions:
+        print("  No files found.")
+    else:
+        for extension, count in extensions.most_common():
+            print(f"  {extension}: {count}")
+
+
+if __name__ == "__main__":
+    main()
