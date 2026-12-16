@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import os
 from collections import Counter
 from pathlib import Path
-import os
 
 IGNORED_DIRECTORIES = {
     ".git",
@@ -19,12 +19,40 @@ IGNORED_DIRECTORIES = {
     "venv",
 }
 
+LANGUAGE_BY_EXTENSION = {
+    ".c": "C",
+    ".cc": "C++",
+    ".cpp": "C++",
+    ".cs": "C#",
+    ".css": "CSS",
+    ".go": "Go",
+    ".h": "C",
+    ".hpp": "C++",
+    ".html": "HTML",
+    ".java": "Java",
+    ".js": "JavaScript",
+    ".jsx": "JavaScript",
+    ".kt": "Kotlin",
+    ".php": "PHP",
+    ".py": "Python",
+    ".rb": "Ruby",
+    ".rs": "Rust",
+    ".sh": "Shell",
+    ".sql": "SQL",
+    ".swift": "Swift",
+    ".ts": "TypeScript",
+    ".tsx": "TypeScript",
+}
 
-def inspect_repository(root: Path) -> tuple[int, int, Counter[str]]:
-    """Return file count, total bytes, and counts grouped by file extension."""
+
+def inspect_repository(
+    root: Path,
+) -> tuple[int, int, Counter[str], Counter[str]]:
+    """Return file count, total bytes, and counts by extension and language."""
     file_count = 0
     total_bytes = 0
     extensions: Counter[str] = Counter()
+    languages: Counter[str] = Counter()
 
     for current_dir, directories, filenames in os.walk(root):
         directories[:] = sorted(
@@ -42,8 +70,11 @@ def inspect_repository(root: Path) -> tuple[int, int, Counter[str]]:
             file_count += 1
             extension = file_path.suffix.lower() or "[no extension]"
             extensions[extension] += 1
+            language = LANGUAGE_BY_EXTENSION.get(extension)
+            if language:
+                languages[language] += 1
 
-    return file_count, total_bytes, extensions
+    return file_count, total_bytes, extensions, languages
 
 
 def main() -> None:
@@ -62,17 +93,25 @@ def main() -> None:
     if not root.is_dir():
         parser.error(f"{root} is not a directory")
 
-    file_count, total_bytes, extensions = inspect_repository(root)
+    file_count, total_bytes, extensions, languages = inspect_repository(root)
 
     print(f"Repository: {root}")
     print(f"Files: {file_count}")
     print(f"Total size: {total_bytes:,} bytes")
-    print("File types:")
-    if not extensions:
-        print("  No files found.")
+
+    print("Languages:")
+    if languages:
+        for language, count in languages.most_common():
+            print(f"  {language}: {count} files")
     else:
+        print("  No recognized source files found.")
+
+    print("File types:")
+    if extensions:
         for extension, count in extensions.most_common():
             print(f"  {extension}: {count}")
+    else:
+        print("  No files found.")
 
 
 if __name__ == "__main__":
