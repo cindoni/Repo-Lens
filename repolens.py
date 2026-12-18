@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from collections import Counter
 from pathlib import Path
@@ -87,6 +88,11 @@ def main() -> None:
         default=".",
         help="repository directory to inspect (default: current directory)",
     )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="print the repository summary as JSON",
+    )
     args = parser.parse_args()
     root = Path(args.path).expanduser().resolve()
 
@@ -94,6 +100,17 @@ def main() -> None:
         parser.error(f"{root} is not a directory")
 
     file_count, total_bytes, extensions, languages = inspect_repository(root)
+
+    if args.json:
+        report = {
+            "repository": str(root),
+            "file_count": file_count,
+            "total_bytes": total_bytes,
+            "languages": dict(languages),
+            "file_types": dict(extensions),
+        }
+        print(json.dumps(report, indent=2, sort_keys=True))
+        return
 
     print(f"Repository: {root}")
     print(f"Files: {file_count}")
