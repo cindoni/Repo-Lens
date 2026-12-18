@@ -17,3 +17,13 @@ python repolens.py ./path/to/project
 ```
 
 RepoLens skips common generated and dependency directories, including `.git`, `node_modules`, `.venv`, and `__pycache__`. The language summary recognizes common source extensions such as Python, Java, JavaScript, TypeScript, C, and C++. Files with unknown extensions still appear in the file type counts.
+
+## JSON output
+
+Use `--json` to print the summary as JSON for scripts or other tools.
+
+```bash
+python repolens.py ./path/to/project --json
+```
+
+The report includes the repository path, file count, total size in bytes, language counts, and file type counts.
