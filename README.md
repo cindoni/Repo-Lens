@@ -27,3 +27,13 @@ python repolens.py ./path/to/project --json
 ```
 
 The report includes the repository path, file count, total size in bytes, language counts, and file type counts.
+
+## Excluding directories
+
+Use `--exclude` to skip additional directory names. Repeat it to skip more than one name.
+
+```bash
+python repolens.py ./path/to/project --exclude generated --exclude vendor
+```
+
+Names are matched at every level of the repository. The default exclusions still apply.
