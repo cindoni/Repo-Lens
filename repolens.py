@@ -47,9 +47,10 @@ LANGUAGE_BY_EXTENSION = {
 
 
 def inspect_repository(
-    root: Path,
+    root: Path, excluded: set[str] | None = None,
 ) -> tuple[int, int, Counter[str], Counter[str]]:
     """Return file count, total bytes, and counts by extension and language."""
+    ignored = IGNORED_DIRECTORIES | (excluded or set())
     file_count = 0
     total_bytes = 0
     extensions: Counter[str] = Counter()
@@ -57,7 +58,7 @@ def inspect_repository(
 
     for current_dir, directories, filenames in os.walk(root):
         directories[:] = sorted(
-            name for name in directories if name not in IGNORED_DIRECTORIES
+            name for name in directories if name not in ignored
         )
         for filename in filenames:
             file_path = Path(current_dir) / filename
@@ -93,13 +94,20 @@ def main() -> None:
         action="store_true",
         help="print the repository summary as JSON",
     )
+    parser.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        metavar="DIR",
+        help="skip directories with this name (repeat for more names)",
+    )
     args = parser.parse_args()
     root = Path(args.path).expanduser().resolve()
 
     if not root.is_dir():
         parser.error(f"{root} is not a directory")
 
-    file_count, total_bytes, extensions, languages = inspect_repository(root)
+    file_count, total_bytes, extensions, languages = inspect_repository(root, set(args.exclude))
 
     if args.json:
         report = {
