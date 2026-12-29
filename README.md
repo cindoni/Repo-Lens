@@ -37,3 +37,14 @@ python repolens.py ./path/to/project --exclude generated --exclude vendor
 ```
 
 Names are matched at every level of the repository. The default exclusions still apply.
+
+## Largest files
+
+Use `--largest` to list the requested number of files by size.
+
+```bash
+python repolens.py ./path/to/project --largest 5
+python repolens.py ./path/to/project --largest 5 --json
+```
+
+With JSON output, each entry includes a relative path and its size in bytes.
