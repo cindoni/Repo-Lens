@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import heapq
 import json
 import os
 from collections import Counter
@@ -47,14 +48,15 @@ LANGUAGE_BY_EXTENSION = {
 
 
 def inspect_repository(
-    root: Path, excluded: set[str] | None = None,
-) -> tuple[int, int, Counter[str], Counter[str]]:
+    root: Path, excluded: set[str] | None = None, largest: int = 0,
+) -> tuple[int, int, Counter[str], Counter[str], list[tuple[int, str]]]:
     """Return file count, total bytes, and counts by extension and language."""
     ignored = IGNORED_DIRECTORIES | (excluded or set())
     file_count = 0
     total_bytes = 0
     extensions: Counter[str] = Counter()
     languages: Counter[str] = Counter()
+    largest_files: list[tuple[int, str]] = []
 
     for current_dir, directories, filenames in os.walk(root):
         directories[:] = sorted(
@@ -65,9 +67,17 @@ def inspect_repository(
             if file_path.is_symlink():
                 continue
             try:
-                total_bytes += file_path.stat().st_size
+                size = file_path.stat().st_size
+                total_bytes += size
             except OSError:
                 continue
+
+            if largest > 0:
+                entry = (size, str(file_path.relative_to(root)))
+                if len(largest_files) < largest:
+                    heapq.heappush(largest_files, entry)
+                else:
+                    heapq.heappushpop(largest_files, entry)
 
             file_count += 1
             extension = file_path.suffix.lower() or "[no extension]"
@@ -76,7 +86,7 @@ def inspect_repository(
             if language:
                 languages[language] += 1
 
-    return file_count, total_bytes, extensions, languages
+    return file_count, total_bytes, extensions, languages, sorted(largest_files, reverse=True)
 
 
 def main() -> None:
@@ -101,13 +111,24 @@ def main() -> None:
         metavar="DIR",
         help="skip directories with this name (repeat for more names)",
     )
+    parser.add_argument(
+        "--largest",
+        type=int,
+        default=0,
+        metavar="N",
+        help="include the N largest files",
+    )
     args = parser.parse_args()
+    if args.largest < 0:
+        parser.error("--largest must be nonnegative")
     root = Path(args.path).expanduser().resolve()
 
     if not root.is_dir():
         parser.error(f"{root} is not a directory")
 
-    file_count, total_bytes, extensions, languages = inspect_repository(root, set(args.exclude))
+    file_count, total_bytes, extensions, languages, largest_files = inspect_repository(
+        root, set(args.exclude), args.largest
+    )
 
     if args.json:
         report = {
@@ -117,6 +138,10 @@ def main() -> None:
             "languages": dict(languages),
             "file_types": dict(extensions),
         }
+        if args.largest:
+            report["largest_files"] = [
+                {"path": path, "bytes": size} for size, path in largest_files
+            ]
         print(json.dumps(report, indent=2, sort_keys=True))
         return
 
@@ -137,6 +162,11 @@ def main() -> None:
             print(f"  {extension}: {count}")
     else:
         print("  No files found.")
+
+    if args.largest:
+        print("Largest files:")
+        for size, path in largest_files:
+            print(f"  {path}: {size:,} bytes")
 
 
 if __name__ == "__main__":
